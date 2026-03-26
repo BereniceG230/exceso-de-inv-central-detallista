@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exceso de Inventario — Central Detallista</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f4f3ef;
+    color: #1a1a18;
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    padding: 32px 24px;
+  }
+  .page { max-width: 1080px; margin: 0 auto; }
+
+  /* HEADER */
+  .header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #dddbd4;
+  }
+  .header-logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: #1a1a18;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .logo-title { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-sub { font-size: 12px; color: #73726c; margin-top: 2px; }
+  .header-meta { text-align: right; }
+  .badge-danger {
+    display: inline-block;
+    background: #FCEBEB; color: #A32D2D;
+    font-size: 11px; font-weight: 600;
+    padding: 5px 12px; border-radius: 6px;
+    border: 1px solid #F7C1C1;
+    margin-bottom: 6px;
+  }
+  .header-date { font-size: 11px; color: #73726c; }
+
+  /* KPI ROW */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    margin-bottom: 24px;
+  }
+  .kpi {
+    background: #fff;
+    border: 1px solid #dddbd4;
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .kpi-val {
+    font-size: 26px; font-weight: 600;
+    font-family: 'DM Mono', monospace;
+    line-height: 1.1;
+  }
+  .kpi-val.red { color: #A32D2D; }
+  .kpi-val.amber { color: #854F0B; }
+  .kpi-lbl { font-size: 12px; color: #73726c; margin-top: 5px; }
+  .kpi-sub { font-size: 11px; color: #b0ae a6; margin-top: 3px; }
+
+  /* SECTION */
+  .section { margin-bottom: 24px; }
+  .section-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 1px;
+    text-transform: uppercase; color: #73726c;
+    margin-bottom: 12px;
+  }
+
+  /* CHARTS ROW */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+  .card {
+    background: #fff;
+    border: 1px solid #dddbd4;
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+
+  /* BARS */
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .bar-name { font-size: 11px; color: #3d3d3a; width: 148px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; height: 7px; background: #eeecea; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+  .bar-fill.blue { background: #185FA5; }
+  .bar-fill.amber { background: #854F0B; }
+  .bar-fill.red { background: #A32D2D; }
+  .bar-val { width: 52px; text-align: right; font-family: 'DM Mono', monospace; font-size: 10px; color: #73726c; flex-shrink: 0; }
+
+  /* DOS cells */
+  .dos-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .dos-cell { background: #f4f3ef; border-radius: 8px; padding: 10px 8px; text-align: center; border: 1px solid #dddbd4; }
+  .dos-cell.ok { background: #EAF3DE; border-color: #C0DD97; }
+  .dos-cell.warn { background: #FAEEDA; border-color: #FAC775; }
+  .dos-cell.danger { background: #FCEBEB; border-color: #F7C1C1; }
+  .dos-cell.critical { background: #F7C1C1; border-color: #E24B4A; }
+  .dos-val { font-size: 18px; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .dos-cell.ok .dos-val { color: #3B6D11; }
+  .dos-cell.warn .dos-val { color: #854F0B; }
+  .dos-cell.danger .dos-val { color: #A32D2D; }
+  .dos-cell.critical .dos-val { color: #791F1F; }
+  .dos-lbl { font-size: 10px; color: #73726c; margin-top: 3px; }
+
+  /* INSIGHTS */
+  .insight-card {
+    background: #fff;
+    border: 1px solid #dddbd4;
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .insight-card.red { border-left: 3px solid #E24B4A; }
+  .insight-card.amber { border-left: 3px solid #EF9F27; }
+  .insight-card.green { border-left: 3px solid #639922; }
+  .insight-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .insight-text { font-size: 11px; color: #5f5e5a; line-height: 1.6; }
+  .insight-text strong { color: #1a1a18; font-weight: 600; }
+
+  /* ACTION PLAN */
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; }
+  .action-col { padding: 16px 20px; }
+  .action-col:not(:last-child) { border-right: 1px solid #dddbd4; }
+  .action-horizon {
+    font-size: 11px; font-weight: 600; letter-spacing: .5px;
+    margin-bottom: 10px; padding: 3px 8px; border-radius: 4px;
+    display: inline-block;
+  }
+  .action-horizon.red { background: #FCEBEB; color: #A32D2D; }
+  .action-horizon.amber { background: #FAEEDA; color: #854F0B; }
+  .action-horizon.green { background: #EAF3DE; color: #3B6D11; }
+  .action-list { list-style: none; padding: 0; }
+  .action-list li { font-size: 11px; color: #5f5e5a; padding: 4px 0; border-bottom: 1px solid #f0eeea; line-height: 1.5; }
+  .action-list li:last-child { border-bottom: none; }
+  .action-list li::before { content: '→ '; color: #b0aea6; }
+
+  /* FOOTER */
+  .footer {
+    margin-top: 28px; padding-top: 16px;
+    border-top: 1px solid #dddbd4;
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: #b0aea6;
+  }
+
+  @media (max-width: 768px) {
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+    .two-col, .three-col, .action-grid { grid-template-columns: 1fr; }
+    .dos-grid { grid-template-columns: repeat(3, 1fr); }
+    .action-col:not(:last-child) { border-right: none; border-bottom: 1px solid #dddbd4; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-logo">
+      <div class="logo-icon">📦</div>
+      <div>
+        <div class="logo-title">Exceso de Inventario · Central Detallista</div>
+        <div class="logo-sub">117 sucursales · 11,044 SKUs · Proveedor 101443</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="badge-danger">⚠ Acción urgente requerida</div>
+      <div class="header-date">Corte: 23 de marzo de 2026</div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid section">
+    <div class="kpi">
+      <div class="kpi-val red">$6.0M</div>
+      <div class="kpi-lbl">Exceso en costo (MXN)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val amber">50.3%</div>
+      <div class="kpi-lbl">Del inventario total es exceso</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val red">4,202</div>
+      <div class="kpi-lbl">SKUs con más de 180 días stock</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val amber">1,988</div>
+      <div class="kpi-lbl">SKUs sin venta en 91 días</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="section">
+    <div class="section-label">Composición del inventario</div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Inventario total: $11.97M MXN</div>
+        <div style="position:relative;width:100%;height:190px;">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div style="display:flex;gap:16px;margin-top:12px;font-size:11px;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:11px;height:11px;border-radius:2px;background:#A32D2D;display:inline-block"></span>Exceso $6.0M — 50.3%</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:11px;height:11px;border-radius:2px;background:#185FA5;display:inline-block"></span>Óptimo $5.9M — 49.7%</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Distribución por días de stock (DOS)</div>
+        <div style="position:relative;width:100%;height:190px;">
+          <canvas id="dosChart"></canvas>
+        </div>
+        <div style="font-size:10px;color:#73726c;margin-top:8px;">Umbral saludable: ≤60 días. Categorías en rojo indican exceso activo.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOS CELLS -->
+  <div class="section">
+    <div class="section-label">Detalle días de stock</div>
+    <div class="dos-grid">
+      <div class="dos-cell ok"><div class="dos-val">855</div><div class="dos-lbl">0–30 días</div></div>
+      <div class="dos-cell ok"><div class="dos-val">1,292</div><div class="dos-lbl">31–60 días</div></div>
+      <div class="dos-cell warn"><div class="dos-val">1,043</div><div class="dos-lbl">61–90 días</div></div>
+      <div class="dos-cell danger"><div class="dos-val">2,009</div><div class="dos-lbl">91–180 días</div></div>
+      <div class="dos-cell critical"><div class="dos-val">4,202</div><div class="dos-lbl">&gt;180 días — Crítico</div></div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2 -->
+  <div class="section">
+    <div class="section-label">Rankings de exceso</div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Top sucursales por exceso en costo</div>
+        <div id="sucBars"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top artículos por exceso en costo</div>
+        <div id="artBars"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div class="section">
+    <div class="section-label">Hallazgos clave</div>
+    <div class="two-col">
+      <div class="insight-card red">
+        <div class="insight-title">🔴 Sucursal 73 CD Secos — anomalía crítica</div>
+        <div class="insight-text">Concentra <strong>$583K de exceso</strong> y <strong>$3.23M de inventario total</strong> — equivalente al 27% del inventario de toda la cadena en una sola sucursal. Requiere revisión inmediata de política de compra y surtido.</div>
+      </div>
+      <div class="insight-card red">
+        <div class="insight-title">📦 4,202 SKUs con más de 180 días de stock</div>
+        <div class="insight-text">El <strong>38% del inventario activo</strong> tiene cobertura para más de 6 meses. Los artículos más críticos son: Omeprazol Genoprazol (<strong>$162K</strong>), Suerox Fresa Kiwi (<strong>$160K</strong>) y Cicatricure Gel (<strong>$144K</strong>).</div>
+      </div>
+      <div class="insight-card amber">
+        <div class="insight-title">⚠️ 1,988 SKUs sin movimiento en 91 días</div>
+        <div class="insight-text">Artículos sin ninguna venta en el último trimestre. Candidatos directos a <strong>liquidación o devolución al proveedor 101443</strong>. Se recomienda revisión sucursal por sucursal para priorizar acciones.</div>
+      </div>
+      <div class="insight-card amber">
+        <div class="insight-title">💊 Categorías con mayor concentración de exceso</div>
+        <div class="insight-text">Genoma Lab (Cicatricure, Nikzon, Unesia), línea antigripal NEXT, jarabes Tukol y bebidas Suerox concentran más del <strong>25% del exceso total</strong>. Revisar pronóstico de demanda y política de surtido por categoría.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTION PLAN -->
+  <div class="section">
+    <div class="section-label">Plan de acción</div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div class="action-grid">
+        <div class="action-col">
+          <div class="action-horizon red">INMEDIATO · 0–30 días</div>
+          <ul class="action-list">
+            <li>Auditar sucursal 73 CD Secos</li>
+            <li>Liquidar SKUs con +180 días sin venta</li>
+            <li>Frenar reabasto en categorías críticas</li>
+            <li>Identificar artículos para promoción</li>
+          </ul>
+        </div>
+        <div class="action-col">
+          <div class="action-horizon amber">CORTO PLAZO · 30–90 días</div>
+          <ul class="action-list">
+            <li>Transferencias entre sucursales</li>
+            <li>Negociar devolución con proveedor 101443</li>
+            <li>Ajustar parámetro de reorden a 45 días DOS</li>
+            <li>Revisar mix de surtido por formato de tienda</li>
+          </ul>
+        </div>
+        <div class="action-col">
+          <div class="action-horizon green">ESTRUCTURAL · +90 días</div>
+          <ul class="action-list">
+            <li>Implementar alertas automáticas por DOS</li>
+            <li>Segmentar SKUs por rotación (A/B/C)</li>
+            <li>Alinear compras a demanda real por sucursal</li>
+            <li>Revisar política de inventario de seguridad</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span>Central Detallista · Análisis de exceso de inventario · Corte 23/03/2026</span>
+    <span>Umbral DOS: 60 días · Exceso calculado sobre ventas últimos 91 días</span>
+  </div>
+
+</div>
+
+<script>
+// Donut chart
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Exceso (50.3%)', 'Óptimo (49.7%)'],
+    datasets: [{
+      data: [6015870, 5951116],
+      backgroundColor: ['#A32D2D', '#185FA5'],
+      borderWidth: 3,
+      borderColor: '#fff',
+      hoverOffset: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '62%',
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ' $' + Math.round(ctx.raw/1000).toLocaleString('es-MX') + 'K' } }
+    }
+  }
+});
+
+// DOS bar chart
+new Chart(document.getElementById('dosChart'), {
+  type: 'bar',
+  data: {
+    labels: ['0–30d','31–60d','61–90d','91–180d','>180d'],
+    datasets: [{
+      data: [855, 1292, 1043, 2009, 4202],
+      backgroundColor: ['#3B6D11','#185FA5','#854F0B','#A32D2D','#791F1F'],
+      borderRadius: 5, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#73726c', font: { size: 10, family: 'Sora' } }, grid: { display: false } },
+      y: { ticks: { color: '#73726c', font: { size: 10, family: 'Sora' } }, grid: { color: 'rgba(0,0,0,0.06)' } }
+    }
+  }
+});
+
+// Sucursales bars
+const suc = [
+  ['73 CD Secos', 583292],
+  ['710 CX Chapultepec', 128538],
+  ['47 CX Villas del Campo', 125447],
+  ['520 CX Villa Verde', 110147],
+  ['711 CX La Presa', 107884],
+  ['38 CX Dorado', 105435],
+  ['502 CX Xochimilco', 102223],
+  ['37 CX Loma Bonita', 95759],
+];
+const maxSuc = suc[0][1];
+document.getElementById('sucBars').innerHTML = suc.map(([n,v]) =>
+  `<div class="bar-row">
+    <div class="bar-name">${n}</div>
+    <div class="bar-track"><div class="bar-fill blue" style="width:${Math.round(v/maxSuc*100)}%"></div></div>
+    <div class="bar-val">$${Math.round(v/1000)}K</div>
+  </div>`
+).join('');
+
+// Artículos bars
+const art = [
+  ['Omeprazol Genoprazol', 162101],
+  ['Suerox Fresa Kiwi', 160088],
+  ['Cicatricure Gel', 144022],
+  ['Rastrillo Groomen', 138728],
+  ['Tukol Miel Infantil', 136054],
+  ['Antigripal NEXT 10 tab', 127033],
+  ['Alliviax 500 mg', 126064],
+  ['Lomecan Duo 3 pzas', 114873],
+];
+const maxArt = art[0][1];
+document.getElementById('artBars').innerHTML = art.map(([n,v]) =>
+  `<div class="bar-row">
+    <div class="bar-name">${n}</div>
+    <div class="bar-track"><div class="bar-fill amber" style="width:${Math.round(v/maxArt*100)}%"></div></div>
+    <div class="bar-val">$${Math.round(v/1000)}K</div>
+  </div>`
+).join('');
+</script>
+</body>
+</html>
